@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hand Christmas Tree</title>
+<style>
+  :root{--bg:#05070a;--ink:#d9e8dc;--dim:#6f8576;--gold:#ffd66b;--green:#3ddc84}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
+  .stage{position:relative;height:100dvh;width:100vw;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;user-select:none}
+  .cam{position:relative;width:100%;aspect-ratio:5/3;background:#111;overflow:hidden;flex:none;border-bottom:1px solid #ffd66b55;box-shadow:0 2px 14px #ffd66b22}
+  .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .cam .off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:12px;padding:16px;line-height:1.6}
+  .hud{flex:none;font-size:10px;letter-spacing:.04em;color:#e9f2ea;background:#000;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (min-aspect-ratio:1/1){
+    .stage{display:block}
+    #tree{position:absolute;inset:0;width:100%;height:100%}
+    .cam{position:absolute;left:14px;top:14px;width:min(30vw,380px);z-index:2;border:1px solid #ffd66b55;border-radius:8px 8px 0 0}
+    .hud{position:absolute;left:14px;top:calc(14px + min(30vw,380px)*0.6);width:min(30vw,380px);z-index:2;background:#000c;border-radius:0 0 8px 8px}
+    .hint{top:45%;font-size:15px}
+    .dots{right:18px;bottom:48px}.reset{left:14px;bottom:14px}.audio-btn{right:14px;bottom:14px}
+  }
+  #tree{flex:1;width:100%;min-height:0;display:block}
+  .dots{position:absolute;right:10px;bottom:42px;display:flex;gap:5px}
+  .dots i{width:7px;height:7px;border-radius:50%;background:#26332b}
+  .dots i.on{background:var(--gold);box-shadow:0 0 6px var(--gold)}
+  .hint{position:absolute;left:0;right:0;top:52%;text-align:center;color:var(--dim);font-size:13px;pointer-events:none;transition:opacity .6s}
+  .reset,.audio-btn{position:absolute;background:#0d1511;color:var(--dim);border:1px solid #23332a;border-radius:6px;font:11px ui-monospace,monospace;padding:6px 10px;cursor:pointer;z-index:3}
+  .reset{left:10px;bottom:10px}
+  .audio-btn{right:10px;bottom:10px}
+  .audio-btn.on{color:var(--gold);border-color:#ffd66b66}
+  .reset:hover,.audio-btn:hover{color:var(--ink)}
+  .intro{position:absolute;inset:0;background:#05070aee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px max(24px,env(safe-area-inset-left,0px));z-index:5}
+  [hidden]{display:none!important}
+  .intro h1{font-size:22px;margin:0;color:var(--gold);letter-spacing:.06em}
+  .intro p{margin:0;color:var(--dim);font-size:12.5px;line-height:1.7;max-width:100ch}
+  .intro button{font:600 13px ui-monospace,monospace;padding:12px 18px;border-radius:8px;border:1px solid var(--green);background:#0f2a1b;color:#c9ffe0;cursor:pointer;min-width:220px}
+  .intro button.alt{border-color:#2d3b33;background:transparent;color:var(--dim)}
+  .intro button:focus-visible,.reset:focus-visible,.audio-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .intro .err{color:#ff9d8a;font-size:12px;min-height:1.2em}
+  table.g{border-collapse:collapse;font-size:11.5px;color:var(--dim);text-align:left}
+  table.g td{padding:2px 10px 2px 0}
+  table.g td:first-child{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="cam">
+    <video id="video" playsinline muted></video>
+    <canvas id="hand"></canvas>
+    <div class="off" id="camOff">Camera Inactive</div>
+  </div>
+  <div class="hud" id="hud">00/08 WAITING</div>
+  <canvas id="tree"></canvas>
+  <div class="hint" id="hint">Show 1 finger to the camera</div>
+  <button class="reset" id="reset" type="button">Repeat (R)</button>
+  <button class="audio-btn on" id="audioBtn" type="button">sound: ON (M)</button>
+  <audio id="bgm" src="202612071449.mp3" autoplay loop preload="auto"></audio>
+  <div class="dots" id="dots"></div>
+
+  <div class="intro" id="intro">
+    <h1>Merry Christmas, sayang!🎄❤️</h1>
+    <p>Seperti yang tertulis dalam Lukas 2:10-11, "Jangan takut, sebab telah lahir Juruselamat, yaitu Kristus, Tuhan, yang membawa sukacita besar bagi kita semua." Di Natal ini, aku berharap sukacita dan damai Tuhan selalu menyertai setiap langkahmu. Semoga kamu selalu diberikan kesehatan, kebahagiaan, kekuatan, dan berkat dalam setiap hal yang kamu jalani. Aku juga bersyukur karena Tuhan telah menghadirkan kamu dalam hidupku. Semoga kita bisa terus bertumbuh bersama, saling mengasihi, memahami, dan menjadi pribadi yang lebih baik di dalam Tuhan. Selamat Natal, sayang. Semoga kasih Tuhan selalu menjadi bagian terindah dalam hidup kita. ❤️</p> 
+    <p>Warm Hug from paell</p>
+    <table class="g">
+      <tr><td>1 Finger</td><td>Tree + Spiral</td></tr>
+      <tr><td>2 Fingers</td><td>Tree Growth</td></tr>
+      <tr><td>3 Fingers</td><td>Star</td></tr>
+      <tr><td>4 Fingers</td><td>Baubles</td></tr>
+      <tr><td>5 Fingers</td><td>Reindeer</td></tr>
+      <tr><td>Rotate Hand</td><td>Tree Rotation</td></tr>
+      <tr><td>Fist Hand</td><td>Gifts</td></tr>
+      <tr><td>Hands of Love</td><td>Snow Storm</td></tr>
+    </table>
+    <button id="startCam" type="button">Start Camera</button>
+    <button id="startDemo" class="alt" type="button">Try Demo(without camera)</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+const NAMES = ['','TREE + SPIRAL (1 FINGER)','TREE GROWTH (2 FINGERS)','STAR (3 FINGERS)','BAUBLES (4 FINGERS)','REINDEER (5 FINGERS)','ROTATION (ROTATE HAND)','GIFTS (FIST)','SNOW STORM (LOVE HAND)'];
+const $ = id => document.getElementById(id);
+const stageEl=$('stage'), tree=$('tree'), tctx=tree.getContext('2d');
+const video=$('video'), handC=$('hand'), hctx=handC.getContext('2d');
+const hud=$('hud'), hint=$('hint'), dots=$('dots');
+const bgm=$('bgm'), audioBtn=$('audioBtn');
+for(let i=0;i<8;i++) dots.appendChild(document.createElement('i'));
+
+let muted = false;
+
+function tryPlayBgm(){
+  if(muted) return;
+  bgm.volume = 0.85;
+  const p = bgm.play();
+  if(p && typeof p.then === 'function'){
+    p.then(() => {
+
+      ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev =>
+        window.removeEventListener(ev, tryPlayBgm)
+      );
+    }).catch(() => {
+
+    });
+  }
+}
+
+function toggleMute(){
+  muted = !muted;
+  bgm.muted = muted;
+  audioBtn.textContent = muted ? 'suara: OFF (M)' : 'suara: ON (M)';
+  audioBtn.classList.toggle('on', !muted);
+  if(!muted && bgm.paused) tryPlayBgm();
+}
+
+audioBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  toggleMute();
+});
+
+tryPlayBgm();
+window.addEventListener('DOMContentLoaded', tryPlayBgm);
+window.addEventListener('load', tryPlayBgm);
+['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev =>
+  window.addEventListener(ev, tryPlayBgm, { passive: true })
+);
+
+let W=0,H=0,DPR=1,cell=5,BASE=400,sprites=[];
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  const r=tree.getBoundingClientRect(); W=r.width; H=r.height;
+  tree.width=Math.round(W*DPR); tree.height=Math.round(H*DPR);
+  BASE=Math.min(W,H*0.6); cell=Math.max(4,Math.round(BASE/80));
+  buildSprites(); buildMC();
+}
+window.addEventListener('resize',resize);
+
+function buildSprites(){
+  sprites=[]; const sz=Math.ceil((cell+2)*DPR);
+  GREENS.forEach(col=>{ const row=[]; for(let i=0;i<6;i++){ const cv=document.createElement('canvas'); cv.width=cv.height=sz; const g=cv.getContext('2d');
+    g.font=`${(cell+1.5)*DPR}px ui-monospace,Menlo,Consolas,monospace`; g.textBaseline='top'; g.fillStyle=col; g.fillText('01#*+:'[i],0,0); row.push(cv); } sprites.push(row); });
+}
+// ---------- state ----------
+let stage=0, mode=null, t0=performance.now(), frame=0, fpsAvg=60, lastT=performance.now();
+let stageAt=0, angKick=0;
+const A={growth:0,star:0,bauble:0,deer:0,rot:0,gift:0,snow:0,mc:0,ang:0};
+function setStage(s){
+  stage=Math.max(0,Math.min(8,s)); stageAt=performance.now();
+  [...dots.children].forEach((d,i)=>d.classList.toggle('on',i<stage));
+  hint.style.opacity=stage===0?1:0;
+  if(stage<8) A.mc=0;
+  tryPlayBgm();
+}
+function reset(){ setStage(0); for(const k in A) A[k]=0; }
+$('reset').onclick=reset;
+
+// ---------- geometry ----------
+const R0=1, TIERS=6; const BC=['#ff3d7f','#ffd24a','#4aa8ff','#c75cff','#ff7a3d','#43e0c8','#ff4a4a'];
+function tierR(y){ const l=(y*TIERS)%1; return (1-y)*(0.66+0.34*(1-l)); }
+const pts=[];
+for(let i=0;i<11500;i++){
+  const y=1-Math.sqrt(Math.random()*0.985);
+  const th=Math.random()*Math.PI*2;
+  const r=tierR(y)*(0.28+0.72*Math.sqrt(Math.random()));
+  pts.push({y,th,r,ci:(Math.random()*6)|0,lit:Math.random()<0.035?BC[(Math.random()*7)|0]:null,sh:Math.random(),tw:Math.random()*6});
+}
+pts.sort((a,b)=>a.y-b.y);
+const lights=pts.filter(p=>p.lit);
+const spiral=[]; for(let i=0;i<720;i++){ const s=i/719; spiral.push({y:s,th:s*Math.PI*2*9,r:tierR(s)*1.04+0.02,s}); }
+const baubles=[];
+for(let i=0;i<72;i++){ const y=0.05+Math.random()*0.82; baubles.push({y,th:Math.random()*Math.PI*2,r:tierR(y)*1.0,c:BC[i%BC.length],sz:2.2+Math.random()*2.6,ph:Math.random()*6,order:i/72}); }
+const stars=[]; for(let i=0;i<80;i++) stars.push({x:Math.random(),y:Math.random(),ph:Math.random()*6,s:Math.random()*1.2+.3});
+const flakes=[]; for(let i=0;i<260;i++) flakes.push({x:Math.random(),y:Math.random(),r:Math.random()*2.2+.6,v:Math.random()*40+30,ph:Math.random()*6,big:Math.random()<.12});
+
+// gift field: 3 rows covering the base of the tree
+const giftList=[]; (function(){
+  const COLS=[['#c42b2b','#ffd66b'],['#c42b2b','#f4e3a0'],['#2a5fc4','#ffd66b'],['#2f9a58','#fff'],['#7b3fc4','#ffd66b'],['#1fa8a0','#fff'],['#d6892a','#fff'],['#d63a7a','#fff'],['#e8e0c8','#c42b2b'],['#1c3f8f','#f4e3a0']];
+  const rows=[10,11,12];
+  rows.forEach((n,row)=>{ for(let i=0;i<n;i++){ const col=COLS[(Math.random()*COLS.length)|0]; const w=26+Math.random()*28, h=20+Math.random()*26;
+    giftList.push({row,fx:-1+2*(i+0.5)/n+(Math.random()-0.5)*0.08,w,h,lift:0,col:col[0],rib:col[1],d:Math.random()});
+    if(row<2&&Math.random()<0.55){ const c2=COLS[(Math.random()*COLS.length)|0]; giftList.push({row,fx:-1+2*(i+0.5)/n,w:w*0.65,h:h*0.7,lift:h,col:c2[0],rib:c2[1],d:Math.random()}); } } });
+  giftList.sort((a,b)=>a.row-b.row||a.fx-b.fx);
+})();
+// reindeer points (local units, facing right)
+const deer=[];
+(function(){
+  const add=(x,y)=>deer.push({x,y,p:Math.random()*6});
+  const line=(x1,y1,x2,y2,n)=>{for(let i=0;i<=n;i++){const t=i/n;add(x1+(x2-x1)*t,y1+(y2-y1)*t);}};
+  for(let i=0;i<110;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random());add(Math.cos(a)*r*17,Math.sin(a)*r*8.5);} // body
+  line(13,-4,22,-15,10); // neck
+  for(let i=0;i<30;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random());add(25+Math.cos(a)*r*5.5,-18+Math.sin(a)*r*4);} // head
+  line(29,-17,34,-15,4); // snout
+  line(23,-22,21,-34,8); line(21,-34,16,-38,5); line(21,-34,25,-39,5); line(22,-28,27,-31,4); // antlers
+  line(-8,6,-10,22,8); line(-2,7,-3,22,8); line(8,7,9,22,8); line(13,6,15,22,8); // legs
+  line(-16,-2,-21,-6,4); // tail
+})();
+
+// merry christmas dots
+let mcDots=[];
+function buildMC(){
+  const off=document.createElement('canvas'); const g=Math.max(3,Math.round(BASE/110));
+  const lines=['MERRY','CHRISTMAS'];
+  off.width=Math.max(10,Math.floor(W/g)); off.height=Math.max(10,Math.floor(H*0.16/g));
+  const c=off.getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,off.width,off.height);
+  c.fillStyle='#fff'; c.textAlign='center'; c.textBaseline='middle';
+  let fs=off.height*0.5; c.font=`bold ${fs}px ui-monospace,Menlo,Consolas,monospace`;
+  while(c.measureText('CHRISTMAS').width>off.width*0.9 && fs>6){fs-=1; c.font=`bold ${fs}px ui-monospace,Menlo,Consolas,monospace`;}
+  c.fillText(lines[0],off.width/2,off.height*0.28); c.fillText(lines[1],off.width/2,off.height*0.74);
+  const d=c.getImageData(0,0,off.width,off.height).data; mcDots=[];
+  for(let y=0;y<off.height;y++) for(let x=0;x<off.width;x++){ if(d[(y*off.width+x)*4]>140) mcDots.push({x:x*g,y:y*g+H*0.025,g,u:x/off.width,ph:Math.random()*6}); }
+}
+
+// ---------- draw ----------
+const GREENS=['#0f5a2c','#17803b','#22a64a','#3bd062','#7cf08c','#c8ffc8'];
+function lerp(a,b,k){return a+(b-a)*k;}
+function approach(cur,target,rate,dt){ return cur+(target-cur)*(1-Math.exp(-rate*dt)); }
+
+function draw(now,dt){
+  const c=tctx; c.setTransform(DPR,0,0,DPR,0,0);
+  c.clearRect(0,0,W,H); c.fillStyle='#05070a'; c.fillRect(0,0,W,H);
+  const t=(now-t0)/1000;
+  // targets
+  A.growth=approach(A.growth,stage>=2?1:stage>=1?0.34:0,stage>=2?3.6:5,dt);
+  A.star=approach(A.star,stage>=3?1:0,8,dt);
+  A.bauble=approach(A.bauble,stage>=4?1:0,3.5,dt);
+  A.deer=approach(A.deer,stage>=5?1:0,5,dt);
+  A.rot=approach(A.rot,stage>=6?0.55:0,4,dt);
+  A.gift=approach(A.gift,stage>=7?1:0,5,dt);
+  A.snow=approach(A.snow,stage>=8?1:0,3.5,dt);
+  A.mc=stage>=8?Math.min(1,A.mc+dt*0.9):0;
+  A.ang+=A.rot*dt+angKick; angKick=0;
+
+  const cx=W/2, baseY=H*0.86, Ht=Math.min(H*0.66,W*1.18), R=Ht*0.36;
+
+  // ambient stars
+  for(const s of stars){ const a=0.15+0.35*(0.5+0.5*Math.sin(t*1.4+s.ph)); c.fillStyle=`rgba(190,210,255,${a})`; c.fillRect(s.x*W,s.y*H*0.9,s.s,s.s); }
+
+  if(stage>=1){
+    // base rings
+    for(let k=0;k<3;k++){
+      const rr=R*(0.55+k*0.32), n=46;
+      for(let i=0;i<n;i++){ const a=i/n*6.283+t*(0.25+k*0.1)*(k%2?-1:1);
+        const x=cx+Math.cos(a)*rr, y=baseY+10+Math.sin(a)*rr*0.16;
+        c.fillStyle=`rgba(255,214,107,${0.10+0.16*(0.5+0.5*Math.sin(a*2+t*2))*A.growth})`; c.fillRect(x,y,2,2); }
+    }
+    // soft glow
+    if(A.growth>0.4){ const g=c.createRadialGradient(cx,baseY-Ht*0.4,0,cx,baseY-Ht*0.4,Ht*0.7); g.addColorStop(0,`rgba(40,180,90,${0.10*A.growth})`); g.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=g; c.fillRect(0,0,W,H); }
+  }
+
+  // projection
+  const cs=Math.cos(A.ang), sn=Math.sin(A.ang);
+  const proj=(r,th,y)=>{ const x0=r*R*Math.cos(th), z0=r*R*Math.sin(th); const x=x0*cs-z0*sn, z=x0*sn+z0*cs; const p=1+z/(R*7); return {x:cx+x*p,y:baseY-y*Ht*(1+z/(R*40)),z:z/R,p}; };
+
+  // tree matrix glyphs
+  if(stage>=1){
+    const lim=A.growth, sp=cell+2;
+    for(const p of pts){
+      if(p.y>lim) break;
+      const q=proj(p.r,p.th,p.y);
+      const edge=Math.min(1,(lim-p.y)*8);
+      let b=Math.floor((0.45+0.4*p.sh+0.3*(q.z))*GREENS.length*0.95+ (0.5+0.5*Math.sin(t*2+p.tw))*0.9);
+      b=Math.max(1,Math.min(GREENS.length-1,b)); if(edge<0.3) b=0;
+      c.drawImage(sprites[b][p.ci],Math.round(q.x/cell)*cell,Math.round(q.y/cell)*cell,sp,sp);
+    }
+    // tiny fairy lights
+    for(const p of lights){ if(p.y>lim) break; const q=proj(p.r*1.02,p.th,p.y); if(q.z<-0.35) continue; const a=0.5+0.5*Math.sin(t*4+p.tw*3);
+      c.globalAlpha=0.35+0.65*a; c.fillStyle=p.lit; c.fillRect(q.x-1,q.y-1,3,3); } c.globalAlpha=1;
+    // spiral lights
+    const phase=(t*0.35)%1;
+    for(const s of spiral){
+      if(s.y>lim) continue; const q=proj(s.r,s.th,s.y);
+      const bright=stage===1?1:0.55; const flow=Math.max(0,1-Math.abs(((s.s-phase+1)%1))*6);
+      const a=(0.35+0.65*flow)*bright*(q.z>-0.2?1:0.35);
+      c.fillStyle=stage===1?`rgba(235,255,235,${a})`:`rgba(255,226,140,${a*0.8})`;
+      c.beginPath(); c.arc(q.x,q.y,stage===1?2.1:1.5,0,6.283); c.fill();
+    }
+  }
+
+  // baubles
+  if(A.bauble>0.01){
+    c.globalCompositeOperation='lighter';
+    for(const b of baubles){
+      if(A.bauble<b.order) continue;
+      const q=proj(b.r*1.0,b.th,b.y); const tw=0.65+0.35*Math.sin(t*3+b.ph); const dim=q.z>-0.15?1:0.3;
+      const rad=b.sz*3.4*Math.min(1,(A.bauble-b.order)*6)*dim;
+      const g=c.createRadialGradient(q.x,q.y,0,q.x,q.y,rad); g.addColorStop(0,b.c); g.addColorStop(0.35,b.c+'aa'); g.addColorStop(1,b.c+'00');
+      c.globalAlpha=tw; c.fillStyle=g; c.beginPath(); c.arc(q.x,q.y,rad,0,6.283); c.fill();
+      c.globalAlpha=Math.min(1,tw*dim); c.fillStyle='#fff'; c.beginPath(); c.arc(q.x,q.y,b.sz*0.35,0,6.283); c.fill();
+    }
+    c.globalAlpha=1; c.globalCompositeOperation='source-over';
+  }
+
+  // star
+  if(A.star>0.01){
+    const sx=cx, sy=baseY-Ht*1.015, k=A.star, pulse=1+0.08*Math.sin(t*3);
+    c.globalCompositeOperation='lighter';
+    const gr=Ht*0.17*k*pulse; const g=c.createRadialGradient(sx,sy,0,sx,sy,gr);
+    g.addColorStop(0,'rgba(255,240,170,.95)'); g.addColorStop(0.3,'rgba(255,200,80,.35)'); g.addColorStop(1,'rgba(255,170,40,0)');
+    c.fillStyle=g; c.beginPath(); c.arc(sx,sy,gr,0,6.283); c.fill();
+    c.save(); c.translate(sx,sy); c.rotate(A.ang*0.5+Math.sin(t)*0.05); c.fillStyle=`rgba(255,246,200,${0.95*k})`;
+    const o=Ht*0.055*k*pulse, ii=o*0.38; c.beginPath();
+    for(let i=0;i<16;i++){ const r=i%2?ii:o*(i%4===0?1:0.62); const a=i/16*6.283-1.5708; c.lineTo(Math.cos(a)*r,Math.sin(a)*r); }
+    c.closePath(); c.fill(); c.restore();
+    c.globalCompositeOperation='source-over';
+  }
+
+  // gifts first, deer in front of them
+  const S=Math.min(R,W*0.25), u=Math.min(W,H*0.6)/480;
+  if(A.gift>0.01){
+    const box=(x,y,w,h,col,rib)=>{
+      c.fillStyle=col; c.fillRect(x,y,w,h); c.fillStyle='rgba(0,0,0,.28)'; c.fillRect(x+w*0.62,y,w*0.38,h);
+      c.fillStyle=rib; c.fillRect(x+w*0.43,y,w*0.14,h); c.fillRect(x,y+h*0.4,w,h*0.14);
+      c.fillStyle=col; c.fillRect(x-1,y-h*0.14,w+2,h*0.14); c.fillStyle=rib; c.fillRect(x+w*0.43,y-h*0.14,w*0.14,h*0.14);
+      c.beginPath(); c.ellipse(x+w*0.35,y-h*0.22,w*0.14,h*0.1,-0.4,0,6.283); c.ellipse(x+w*0.65,y-h*0.22,w*0.14,h*0.1,0.4,0,6.283); c.fill();
+    };
+    const SP=Math.min(R*1.2,W*0.47), rowY=[-6,10,26];
+    for(const g of giftList){
+      const al=Math.max(0,Math.min(1,A.gift*1.35-g.d*0.35)); if(al<=0) continue;
+      c.globalAlpha=al; const slide=(1-al)*Ht*0.2;
+      box(cx+g.fx*SP-g.w*u/2, baseY+rowY[g.row]*u-(g.lift+g.h)*u+slide, g.w*u, g.h*u, g.col, g.rib);
+    }
+    c.globalAlpha=1;
+  }
+  if(A.deer>0.01){
+    const herd=[[-0.7,1,1],[0.95,0.85,-1],[-1.45,0.6,1],[1.6,0.55,-1]];
+    herd.forEach(([dx,k,f],i)=>{
+      const al=Math.max(0,Math.min(1,A.deer*herd.length-i)); if(al<=0) return;
+      const s=Ht*0.0042*k, ox=cx+dx*S, oy=baseY-s*8+(1-al)*10+30*u;
+      for(const d of deer){ const tw=0.7+0.3*Math.sin(t*2.5+d.p+i); c.fillStyle=`rgba(235,240,250,${al*tw*0.9})`; c.fillRect(Math.round((ox+d.x*s*f)/3)*3,Math.round((oy+d.y*s)/3)*3,2.6,2.6); }
+      c.fillStyle=`rgba(255,80,80,${al})`; c.beginPath(); c.arc(ox+33*s*f,oy-15*s,Math.max(2,s*2.2),0,6.283); c.fill();
+    });
+  }
+
+  // snow
+  if(A.snow>0.01){
+    const wind=Math.sin(t*0.7)*40*A.snow;
+    for(const f of flakes){
+      f.y+=f.v*dt*(0.6+A.snow*1.4)/H; f.x+=(wind+Math.sin(t+f.ph)*14)*dt/W; if(f.y>1.02){f.y=-0.02;f.x=Math.random();} if(f.x>1.02)f.x=-0.02; if(f.x<-0.02)f.x=1.02;
+      c.fillStyle=`rgba(255,255,255,${0.75*A.snow})`;
+      if(f.big){ c.font=`${8+f.r*3}px ui-monospace,monospace`; c.textBaseline='middle'; c.textAlign='center'; c.fillText('*',f.x*W,f.y*H); c.textAlign='start'; }
+      else { c.beginPath(); c.arc(f.x*W,f.y*H,f.r,0,6.283); c.fill(); }
+    }
+  }
+
+  // merry christmas
+  if(A.mc>0.01){
+    c.globalCompositeOperation='lighter';
+    const ox=0;
+    for(const d of mcDots){ const reveal=Math.min(1,Math.max(0,(A.mc*1.4-d.u)*5)); if(reveal<=0) continue;
+      const sh=0.6+0.4*Math.sin(t*3+d.ph); c.fillStyle=`rgba(255,${200+Math.floor(40*sh)},${120+Math.floor(80*sh)},${reveal*sh})`;
+      c.fillRect(ox+d.x,d.y,d.g-1,d.g-1); }
+    c.globalCompositeOperation='source-over';
+  }
+}
+
+// ---------- hand tracking ----------
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let lastHands=[]; let cand=0, candSince=0;
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function fingers(lm){
+  const w=lm[0], palm=dist(lm[0],lm[9]); let n=0;
+  [[8,6],[12,10],[16,14],[20,18]].forEach(([tp,pp])=>{ if(dist(lm[tp],w)>dist(lm[pp],w)*1.08) n++; });
+  if(dist(lm[4],lm[17])>dist(lm[3],lm[17])*1.1 && dist(lm[4],lm[5])>palm*0.55) n++;
+  return n;
+}
+let rollPrev=null, rotE=0;
+function isHeart(hs){
+  if(hs.length===2){ const [a,b]=hs, pm=(dist(a[0],a[9])+dist(b[0],b[9]))/2;
+    if(dist(a[4],b[4])<pm*0.75 && dist(a[8],b[8])<pm*0.75 && a[8].y<a[4].y && b[8].y<b[4].y) return true; }
+  for(const h of hs){ const pm=dist(h[0],h[9]);
+    const curled=[[12,10],[16,14],[20,18]].every(([t,p])=>dist(h[t],h[0])<dist(h[p],h[0])*1.05);
+    if(curled && dist(h[4],h[8])<pm*0.35 && dist(h[8],h[0])>pm) return true; }
+  return false;
+}
+function trackRoll(hs){
+  if(!hs.length){ rollPrev=null; rotE*=0.9; return; }
+  const l=hs[0], r=Math.atan2(l[9].y-l[0].y,l[9].x-l[0].x);
+  if(rollPrev!==null){ let d=r-rollPrev; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; rotE=Math.min(1,rotE*0.9+Math.abs(d)); if(stage>=6) angKick+=d*1.6; }
+  rollPrev=r;
+}
+function stageFor(hands){
+  if(!hands.length) return 0;
+  if(isHeart(hands)) return 8;
+  if(stage===5 && rotE>0.3) return 6;
+  const n=hands.reduce((s,h)=>s+fingers(h),0);
+  if(n===0) return 7;
+  if(n<=5) return n;
+  return 0;
+}
+function sizeHandCanvas(){ const r=handC.getBoundingClientRect(); handC.width=r.width*DPR; handC.height=r.height*DPR; }
+function drawHands(){
+  const c=hctx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,handC.width,handC.height);
+  if(!lastHands.length) return;
+  const vw=video.videoWidth||640, vh=video.videoHeight||480, cw=handC.width, ch=handC.height;
+  const sc=Math.max(cw/vw,ch/vh), ox=(cw-vw*sc)/2, oy=(ch-vh*sc)/2;
+  const P=l=>[l.x*vw*sc+ox,l.y*vh*sc+oy];
+  c.lineCap='round'; c.shadowColor='#fff'; c.shadowBlur=10*DPR; c.strokeStyle='rgba(255,255,255,.95)'; c.lineWidth=2*DPR; c.fillStyle='#fff';
+  for(const lm of lastHands){
+    c.beginPath(); for(const [a,b] of CONN){ const pa=P(lm[a]),pb=P(lm[b]); c.moveTo(pa[0],pa[1]); c.lineTo(pb[0],pb[1]); } c.stroke();
+    for(const l of lm){ const p=P(l); c.beginPath(); c.arc(p[0],p[1],2.4*DPR,0,6.283); c.fill(); }
+  }
+}
+const HOLD_MS=120, HOLD_FRAMES=2; let candFrames=0;
+// dipanggil setiap ada hasil deteksi baru
+function updateGesture(now){
+  if(mode!=='cam') return;
+  const g=stageFor(lastHands);
+  if(g!==cand){ cand=g; candSince=now; candFrames=0; }
+  candFrames++;
+  // 1-5 jari langsung loncat ke tahapnya; putar, kepalan, dan love aktif setelah tahap 5
+  const ok=cand>stage && (cand<=5 || stage>=5);
+  const ready=cand===6 || (candFrames>=HOLD_FRAMES && now-candSince>=HOLD_MS);
+  if(ok && ready) setStage(cand);
+}
+let handsObj=null, busy=false;
+function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.crossOrigin='anonymous'; s.onload=res; s.onerror=()=>rej(new Error('Gagal memuat '+src)); document.head.appendChild(s); }); }
+async function startCam(){
+  tryPlayBgm();
+  const err=$('err'); err.textContent='Memuat model pelacak tangan...';
+  try{
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('Browser ini tidak mengizinkan kamera di halaman ini. Buka lewat Chrome di komputer, atau pakai mode demo.');
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    video.srcObject=stream; await video.play();
+    await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js');
+    handsObj=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+    handsObj.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
+    handsObj.onResults(r=>{ lastHands=r.multiHandLandmarks||[]; trackRoll(lastHands); updateGesture(performance.now()); drawHands(); });
+    await handsObj.initialize();
+    mode='cam'; $('camOff').hidden=true; $('intro').hidden=true; sizeHandCanvas();
+    let lastVideoTime=-1;
+    (async function loop(){ if(video.readyState>=2 && !busy && video.currentTime!==lastVideoTime){ lastVideoTime=video.currentTime; busy=true; try{ await handsObj.send({image:video}); }catch(e){} busy=false; } requestAnimationFrame(loop); })();
+  }catch(e){
+    err.textContent=(e&&e.message)||'Kamera tidak bisa dipakai.';
+  }
+}
+function startDemo(){
+  tryPlayBgm();
+  mode='demo'; $('intro').hidden=true; $('camOff').innerHTML='MODE DEMO<br>ketuk layar atau tekan 1–8';
+  const adv=()=>{ if(mode!=='demo') return; if(stage<8) setStage(stage+1); demoTimer=setTimeout(adv,2300); }; var demoTimer=setTimeout(adv,900);
+  stageEl.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; clearTimeout(demoTimer); setStage(stage>=8?0:stage+1); });
+}
+$('startCam').onclick=startCam; $('startDemo').onclick=startDemo;
+window.addEventListener('keydown',e=>{
+  if(e.key==='r'||e.key==='R') reset();
+  else if(e.key==='m'||e.key==='M') toggleMute();
+  else if(/^[1-8]$/.test(e.key)) setStage(+e.key);
+});
+window.__setStage=setStage; window.__demo=startDemo;
+
+// ---------- loop ----------
+function tick(now){
+  const dt=Math.min(0.05,(now-lastT)/1000); lastT=now; frame++; fpsAvg=lerp(fpsAvg,1/Math.max(dt,0.001),0.05);
+  draw(now,dt);
+  const tt=((now-t0)/1000).toFixed(2).padStart(5,'0');
+  hud.textContent=`${String(stage).padStart(2,'0')}/08 ${stage?NAMES[stage]:'WAITING FOR HAND'}  T+${tt}s F${frame} ${fpsAvg.toFixed(0)}FPS`;
+  requestAnimationFrame(tick);
+}
+resize(); sizeHandCanvas(); setStage(0);
+window.addEventListener('resize',sizeHandCanvas);
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>ns
